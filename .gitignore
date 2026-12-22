@@ -1,0 +1,28 @@
+__pycache__/
+*.db
+.pio/
+firmware/handheld/include/config.h
+.pytest_cache/
+
+# Local data and backups
+*.db
+
+# Secrets
+firmware/handheld/include/config.h
+.env
+
+# Python
+.venv/__pycache__/
+.pytest_cache/
+
+# PlatformIO and compiled firmware tests
+firmware/handheld/.pio/
+firmware/handheld/parser_test
+
+*.db
+.venv/
+__pycache__/
+.pytest_cache/
+firmware/handheld/include/config.h
+firmware/handheld/.pio/
+firmware/handheld/parser_test

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warehouse RFID</title>
+<style>
+:root{--ink:#14272e;--mute:#5b6d73;--floor:#e8ecea;--paper:#fff;--line:#d5dcda;--steel:#31566b;--beam:#d9560b;--ok:#137a52;--bad:#b3261e;
+ --code:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--floor);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:7px 14px}
+button.primary{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+input,select{border:1px solid #bcc7c5;border-radius:6px;padding:7px 10px;background:var(--paper);min-width:0}
+:focus-visible{outline:3px solid #2a7fd4;outline-offset:1px}
+[hidden]{display:none!important}
+header{background:var(--ink);color:#fff;display:flex;align-items:stretch;gap:24px;padding:0 16px;flex-wrap:wrap}
+header strong{align-self:center;font:600 19px var(--code);padding:12px 0}
+nav{display:flex;gap:4px;margin-right:auto;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:4px solid transparent;border-radius:0;color:#b9c9ce;padding:12px 14px}
+nav button[aria-current=page]{color:#fff;border-color:var(--beam);font-weight:600}
+.device{display:flex;align-items:center;gap:8px;padding:8px 0}
+.device select,.device button{color:var(--ink);padding:4px 8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#7d8f95}.dot.on{background:#3ddc97}
+main{flex:1;min-height:0}
+.view{height:100%;display:grid;gap:12px;padding:12px}
+#pick{grid-template-columns:340px minmax(0,1fr)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column}
+.head{padding:12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.head h2{margin:0 auto 0 0;font-size:16px}
+.scroll{overflow:auto;flex:1;min-height:0}
+.row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #edf0ef}
+.row>.grow{flex:1;min-width:0}.row small{display:block;color:var(--mute)}
+label.row{cursor:pointer}.row.sel{background:#fdf0e8}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--beam);flex:none}
+.code{font:600 14px var(--code);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap;background:var(--paper)}
+.tag{font-size:12px;border-radius:99px;padding:2px 9px;background:#e9eeed;white-space:nowrap}
+.tag.expected{background:#fff0c9}.tag.done{background:#d8f0e4;color:var(--ok)}.tag.shipped{color:var(--mute)}
+.empty{padding:28px 16px;color:var(--mute);text-align:center}
+.bar{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar span{margin-right:auto}#pick .bar span{width:100%}#pick .bar .primary{margin-left:auto}
+.mapwrap{position:relative;flex:1;min-height:0;display:flex}
+#map{flex:1;min-width:0;height:100%;padding:8px}
+#map .bay{fill:#d3dee3;stroke:#fff;stroke-width:2;cursor:pointer}
+#map .bay.full{fill:#8fabba}#map .bay.pickme{fill:var(--beam)}#map .bay.hunt{fill:var(--bad)}
+#map .bay:hover{stroke:var(--ink)}
+#route{width:250px;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#route .row{cursor:pointer;width:100%;border-width:0 0 1px;border-radius:0;text-align:left}
+#route .done{opacity:.45;text-decoration:line-through}
+.num{width:24px;height:24px;border-radius:50%;background:var(--beam);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.total{font:600 30px/1.1 var(--code)}
+#radar{position:absolute;left:12px;bottom:12px;width:180px;background:var(--ink);color:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 10px 30px #0005}
+#radar svg{width:90px;height:90px}#radar .total{font-size:24px}#radar circle.ring{fill:none;stroke:#3d5a64;stroke-width:3}#radar circle.ring.lit{stroke:#3ddc97}
+#radar p{margin:4px 0}#radar button{color:var(--ink)}
+#orders{grid-template-columns:380px minmax(0,1fr)}
+.pad{padding:12px}.progress{height:6px;background:#e3e8e7;border-radius:3px;overflow:hidden;margin-top:5px}.progress i{display:block;height:100%;background:var(--ok)}
+#count{grid-template-columns:minmax(0,1fr) 360px}
+.racks{display:flex;gap:28px;padding:16px;flex-wrap:wrap}
+.rack h3{margin:0 0 6px;font:600 15px var(--code)}
+.faces{display:grid;grid-template-columns:auto auto;gap:4px;grid-auto-flow:column}
+.faces button{font:600 13px var(--code);padding:5px 8px;min-width:58px}
+.faces button.full{background:#cfdde4}.faces button.sel{outline:3px solid var(--beam)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 12px;border-bottom:1px solid #edf0ef}th{position:sticky;top:0;background:var(--paper);color:var(--mute);font-weight:500}
+dialog{border:0;border-radius:12px;padding:0;width:min(520px,94vw);color:var(--ink)}dialog::backdrop{background:#0b1a1fa0}
+dialog form{display:flex;flex-direction:column;max-height:86vh}
+#toast{position:fixed;left:50%;top:62px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;max-width:92vw;z-index:5}
+#toast.bad{background:var(--bad)}
+@media(max-width:900px){
+ body{height:auto;min-height:100dvh}.view{height:auto;grid-template-columns:minmax(0,1fr)!important}
+ .scroll{max-height:55vh}.mapwrap{flex-direction:column}#map{height:auto;min-height:280px}#route{width:auto;border:0;border-top:1px solid var(--line)}
+ #radar{position:static;width:auto;border-radius:0}header{gap:8px}nav{order:3;width:100%}.device{margin-left:auto}}
+@media(prefers-reduced-motion:no-preference){.progress i{transition:width .3s}#radar circle.ring{transition:stroke .2s}}
+</style></head><body>
+<header>
+ <strong>Warehouse RFID</strong>
+ <nav id="tabs"></nav>
+ <div class="device"><i class="dot" id="dot"></i><span id="devState">No signal</span>
+  <select id="dev" aria-label="Handheld"><option>handheld-1</option></select><button id="settings">Settings</button></div>
+</header>
+<main>
+ <div class="view" id="pick">
+  <section class="panel">
+   <div class="head"><h2>Items</h2><span id="itemCount"></span>
+    <input id="q" type="search" placeholder="Search name, SKU or bay" aria-label="Search items" style="width:100%"></div>
+   <div class="head" id="bayFilter" hidden></div>
+   <div class="scroll" id="items"></div>
+   <div class="bar"><span id="selText">Tick items to pick</span><button id="clear">Clear</button><button id="toOrder">New order</button><button class="primary" id="plan">Plan route</button></div>
+  </section>
+  <section class="panel">
+   <div class="mapwrap">
+    <svg id="map" role="img" aria-label="Floor map"></svg>
+    <aside id="route" hidden></aside>
+    <div id="radar" hidden>
+     <svg viewBox="0 0 150 150" aria-hidden="true"></svg>
+     <p id="radarLevel" class="total"></p><p id="radarName"></p>
+     <p><label><input type="checkbox" id="sound"> Beep</label></p><button id="stop">Stop finding</button>
+    </div>
+   </div>
+  </section>
+ </div>
+ <div class="view" id="orders" hidden>
+  <section class="panel">
+   <div class="head"><h2>Orders</h2><button id="import">Import CSV</button><button class="primary" id="newOrder">New order</button><input id="file" type="file" accept=".csv" hidden></div>
+   <div class="scroll" id="orderList"></div>
+  </section>
+  <section class="panel" id="orderDetail"></section>
+ </div>
+ <div class="view" id="count" hidden>
+  <section class="panel"><div class="head"><h2>Choose a bay to count</h2></div><div class="scroll"><div class="racks" id="racks"></div></div></section>
+  <section class="panel" id="countResult"></section>
+ </div>
+ <div class="view" id="activity" hidden>
+  <section class="panel"><div class="head"><h2>Latest tag reads</h2></div><div class="scroll"><table id="reads"></table></div></section>
+ </div>
+</main>
+<dialog id="orderDlg"><form method="dialog">
+ <div class="head"><h2>New order</h2><select id="kind" aria-label="Order type"><option value="outbound">Dispatch (outbound)</option><option value="inbound">Receiving (inbound)</option></select></div>
+ <div class="head"><label for="ref">Order number</label><input id="ref" style="flex:1"><input id="oq" type="search" placeholder="Search items" aria-label="Search items" style="width:100%"></div>
+ <div class="scroll" id="choose"></div>
+ <div class="bar"><span id="chooseText"></span><button value="cancel" formnovalidate>Cancel</button><button type="button" class="primary" id="create">Create order</button></div>
+</form></dialog>
+<dialog id="keyDlg"><form method="dialog">
+ <div class="head"><h2>Connect to the server</h2></div>
+ <div class="pad"><p id="keyMsg">Enter the API key set on the server.</p><input id="key" type="password" aria-label="API key" style="width:100%"></div>
+ <div class="bar"><span></span><button class="primary" id="saveKey">Connect</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', S=30;
+let layout, items=[], orders=[], picked=new Set(), chosen=new Set(), route=null, done=new Set(), bayOnly=null,
+    openOrder=null, countBay=null, hunt={epc:''}, view='pick', sigs={}, audio;
+const store={get(){try{return localStorage.getItem('k')||''}catch{return ''}},set(v){try{localStorage.setItem('k',v)}catch{}}};
+let key=store.get();
+
+function h(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.filter(k=>k!=null));return e}
+function svg(parent,tag,attrs={},text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;parent.appendChild(e);return e}
+const changed=(name,v)=>{const s=JSON.stringify(v);if(sigs[name]===s)return false;sigs[name]=s;return true};
+const byEpc=e=>items.find(i=>i.epc===e);
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+let toastTimer;
+function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,bad?7000:3000)}
+async function api(path,method='GET',body){
+  let r;try{r=await fetch(path,{method,headers:{'X-Api-Key':key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})}
+  catch{throw new Error('Cannot reach the server. Check that it is running.')}
+  if(r.status===401){askKey(key?'That key was not accepted. Try again.':'Enter the API key set on the server.');throw new Error('Not connected')}
+  if(!r.ok){let d;try{d=(await r.json()).detail}catch{}
+    throw new Error(typeof d==='string'?d.replace(/[0-9A-F]{8,}/g,e=>byEpc(e)?.name||e):'The server rejected that request ('+r.status+').')}
+  return r.json();
+}
+const run=fn=>async(...a)=>{try{await fn(...a)}catch(e){if(e.message!=='Not connected')toast(e.message,true)}};
+function askKey(msg){$('keyMsg').textContent=msg;if(!$('keyDlg').open)$('keyDlg').showModal()}
+$('saveKey').onclick=()=>{key=$('key').value.trim();store.set(key);setTimeout(refresh,0)};
+$('settings').onclick=()=>askKey('The API key this browser uses.');
+const devUrl=()=>`/api/devices/${encodeURIComponent($('dev').value)}`;
+
+/* tabs */
+for(const [id,label] of [['pick','Pick and find'],['orders','Orders'],['count','Shelf count'],['activity','Activity']])
+  $('tabs').append(h('button',{textContent:label,id:'tab-'+id,onclick:()=>show(id)}));
+function show(id){view=id;for(const v of document.querySelectorAll('.view')){v.hidden=v.id!==id;const t=$('tab-'+v.id);v.id===id?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}}
+
+/* items and selection */
+const where=i=>i.status==='in_stock'?h('span',{className:'code',textContent:i.location||'No bay'}):h('span',{className:'tag '+i.status,textContent:i.status});
+function visible(){const q=$('q').value.toLowerCase();return items.filter(i=>(!bayOnly||i.location===bayOnly)&&`${i.name} ${i.sku} ${i.location||''}`.toLowerCase().includes(q))}
+function drawItems(){
+  const box=$('items'),top=box.scrollTop,list=visible();$('itemCount').textContent=plural(list.length,'item');
+  $('bayFilter').hidden=!bayOnly;$('bayFilter').replaceChildren(h('h2',{textContent:'Bay '+bayOnly}),h('button',{textContent:'Show all bays',onclick:()=>{bayOnly=null;drawItems()}}));
+  box.replaceChildren(...list.map(i=>{
+    const cb=h('input',{type:'checkbox',checked:picked.has(i.epc),disabled:i.status!=='in_stock'});
+    const row=h('label',{className:'row'+(picked.has(i.epc)?' sel':'')},cb,h('span',{className:'grow'},i.name,h('small',{textContent:i.sku})),where(i),
+      h('button',{type:'button',textContent:'Find',disabled:i.status==='shipped',onclick:run(async e=>{e.preventDefault();await api(devUrl()+'/target','PUT',{epc:i.epc});await pollRadar()})}));
+    cb.onchange=()=>{cb.checked?picked.add(i.epc):picked.delete(i.epc);row.classList.toggle('sel',cb.checked);selection()};
+    return row}));
+  if(!list.length)box.append(h('p',{className:'empty',textContent:items.length?'No items match. Try a shorter search.':'No items yet. Import a CSV on the Orders tab.'}));
+  box.scrollTop=top;selection();
+}
+function selection(){$('selText').textContent=picked.size?plural(picked.size,'item')+' selected':'Tick items to pick';for(const id of ['plan','clear'])$(id).disabled=!picked.size}
+$('q').oninput=drawItems;
+$('clear').onclick=()=>{picked.clear();route=null;done.clear();drawItems();drawRoute();drawMap()};
+$('plan').onclick=run(async()=>{setRoute(await api('/api/route','POST',{epcs:[...picked]}))});
+function setRoute(r){route=r;done.clear();drawRoute();drawMap();if(r.missing.length)toast(plural(r.missing.length,'item')+' left out because no bay is recorded. Scan it with a shelf tag first.',true)}
+
+/* map and route */
+function drawMap(){
+  if(!layout)return;const m=$('map');m.replaceChildren();
+  m.setAttribute('viewBox',`-10 -10 ${layout.width*S+20} ${layout.height*S+20}`);
+  const used=new Set(items.map(i=>i.location)),stops=new Set(route?.order||[]);
+  const hunting=hunt.epc?byEpc(hunt.epc)?.location:null;
+  for(const [code,[ax,ay]] of Object.entries(layout.locations)){
+    const rack=layout.racks.find(r=>r.id===code.split('-')[0]),left=ax<rack.x,w=rack.w*S/2;
+    const b=svg(m,'rect',{x:left?rack.x*S:rack.x*S+w,y:ay*S,width:w,height:S,class:'bay'+(used.has(code)?' full':'')+(stops.has(code)?' pickme':'')+(code===hunting?' hunt':'')});
+    svg(b,'title',{},`${code}: ${plural(items.filter(i=>i.location===code).length,'item')}`);
+    b.onclick=()=>{bayOnly=code;drawItems()};
+  }
+  const c=v=>v*S+S/2,[dx,dy]=layout.dock;
+  svg(m,'rect',{x:dx*S,y:dy*S,width:S*2.4,height:S,rx:5,fill:'#137a52'});
+  svg(m,'text',{x:dx*S+S*1.2,y:c(dy)+5,'text-anchor':'middle',fill:'#fff','font-weight':700},'Dock');
+  const names=()=>{for(const rack of layout.racks)svg(m,'text',{x:(rack.x+rack.w/2)*S,y:rack.y*S-8,'text-anchor':'middle','font-weight':700,fill:'#31566b',stroke:'#fff','stroke-width':6,'paint-order':'stroke'},'Rack '+rack.id)};
+  if(!route){names();return}
+  svg(m,'polyline',{points:route.path.map(p=>c(p[0])+','+c(p[1])).join(' '),fill:'none',stroke:'#14272e','stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':'1 8','pointer-events':'none'});
+  names();
+  route.order.forEach((code,n)=>{const [x,y]=layout.locations[code];
+    svg(m,'circle',{cx:c(x),cy:c(y),r:12,fill:done.has(code)?'#137a52':'#d9560b',stroke:'#fff','stroke-width':2});
+    svg(m,'text',{x:c(x),y:c(y)+5,'text-anchor':'middle',fill:'#fff','font-weight':700,'font-size':13},n+1)});
+}
+function drawRoute(){
+  const a=$('route');a.hidden=!route;if(!route)return;
+  const saved=route.unoptimised_m-route.distance_m;
+  a.replaceChildren(h('div',{className:'head'},h('div',{},h('div',{className:'total',textContent:route.distance_m+' m walk'}),
+      h('small',{textContent:saved>0?`${saved} m shorter than list order`:'List order is already shortest'})),
+      h('button',{textContent:'Close',onclick:()=>{route=null;drawRoute();drawMap()}})),
+    h('div',{className:'scroll'},...route.order.map((code,n)=>h('button',{className:'row'+(done.has(code)?' done':''),title:'Mark this stop picked',
+      onclick:()=>{done.has(code)?done.delete(code):done.add(code);drawRoute();drawMap()}},h('span',{className:'num',textContent:n+1}),
+      h('span',{className:'grow'},h('b',{className:'code',textContent:code}),...route.picks.filter(p=>p.location===code).map(p=>h('small',{textContent:p.name}))))),
+      h('p',{className:'empty',textContent:done.size===route.order.length?'All stops picked. Take the goods to the dock.':'Press a stop when you have picked it.'})));
+}
+
+/* radar */
+let strength=null;
+for(const r of [14,30,46,62,72])svg($('radar').querySelector('svg'),'circle',{cx:75,cy:75,r,class:'ring'});
+async function pollRadar(){
+  const before=hunt.epc;hunt=await api(devUrl()+'/radar');$('radar').hidden=!hunt.epc;strength=hunt.epc?hunt.rssi:null;
+  if(before!==hunt.epc)drawMap();if(!hunt.epc)return;
+  const k=strength==null?0:Math.min(1,Math.max(0,(strength+75)/35)),lit=strength==null?0:1+Math.round(k*4);
+  [...$('radar').querySelectorAll('.ring')].forEach((c,i)=>c.classList.toggle('lit',i>=5-lit));
+  $('radarLevel').textContent=strength==null?'No signal':k>.7?'Very close':k>.35?'Closer':'Faint';
+  $('radarName').textContent=`${hunt.name}, last at ${hunt.location||'unknown bay'}`;
+}
+$('stop').onclick=run(async()=>{await api(devUrl()+'/target','PUT',{epc:null});await pollRadar()});
+$('sound').onchange=()=>{audio??=new AudioContext();audio.resume()};
+$('dev').onchange=run(pollRadar);
+(function tick(){
+  if($('sound').checked&&strength!=null&&audio){const o=audio.createOscillator();o.frequency.value=2000;o.connect(audio.destination);o.start();o.stop(audio.currentTime+.04)}
+  setTimeout(tick,strength==null?300:800-740*Math.min(1,Math.max(0,(strength+75)/35)));
+})();
+
+/* orders */
+const kindName=k=>k==='outbound'?'Dispatch':'Receiving';
+function drawOrders(){
+  $('orderList').replaceChildren(...orders.map(o=>h('button',{className:'row'+(o.id===openOrder?' sel':''),style:'width:100%;border-width:0 0 1px;border-radius:0;text-align:left',
+    onclick:run(async()=>{openOrder=o.id;drawOrders();await drawDetail()})},
+    h('span',{className:'grow'},h('b',{textContent:o.ref}),h('small',{textContent:`${kindName(o.kind)}, ${o.checked} of ${o.total} checked`}),
+      h('span',{className:'progress',style:'display:block'},h('i',{style:`width:${100*o.checked/o.total}%`}))),
+    h('span',{className:'tag '+(o.status==='done'?'done':''),textContent:o.status==='done'?'Done':'Open'}))));
+  if(!orders.length)$('orderList').append(h('p',{className:'empty',textContent:'No orders yet. Press New order, or import a shipment list first.'}));
+}
+let extras={};
+async function drawDetail(){
+  const box=$('orderDetail');
+  if(!openOrder){box.replaceChildren(h('p',{className:'empty',textContent:'Choose an order to see its items.'}));return}
+  const o=await api('/api/orders/'+openOrder),open=o.status==='open',left=o.lines.filter(l=>!l.seen).length,out=o.kind==='outbound';
+  const extra=extras[o.id]||[];
+  box.replaceChildren(...[h('div',{className:'head'},h('h2',{textContent:`${o.ref}: ${kindName(o.kind).toLowerCase()}`}),
+      open&&out?h('button',{textContent:'Show route',onclick:run(async()=>{show('pick');setRoute(await api(`/api/orders/${o.id}/route`))})}):null),
+    extra.length?h('div',{className:'pad',style:'background:#fbe3e1;color:var(--bad)',textContent:'Not on this order: '+extra.join(', ')+'. Set these aside.'}):null,
+    h('div',{className:'scroll'},...o.lines.map(l=>h('div',{className:'row'},h('span',{className:'grow'},l.name,h('small',{textContent:l.location?'Bay '+l.location:''})),
+      h('span',{className:'tag '+(l.seen?'done':'expected'),textContent:l.seen?'Checked':'Not scanned'})))),
+    open?h('div',{className:'bar'},h('span',{textContent:left?`Scan at the dock, then check. ${left} to go.`:'All checked.'}),
+      h('button',{className:left?'primary':'',textContent:'Check scan',onclick:run(async()=>{const r=await api(`/api/orders/${o.id}/verify`,'POST',{device:$('dev').value});
+        extras[o.id]=r.unexpected.map(i=>i.name);toast(`${r.checked} of ${r.total} checked`);await refresh();await drawDetail()})}),
+      h('button',{className:left?'':'primary',disabled:!!left,textContent:out?'Ship order':'Receive order',onclick:run(async()=>{await api(`/api/orders/${o.id}/close`,'POST');
+        toast(out?'Order shipped':'Order received');await refresh();await drawDetail()})})):null].filter(Boolean));
+}
+const eligible=()=>items.filter(i=>i.status===($('kind').value==='outbound'?'in_stock':'expected'));
+function drawChoose(){
+  const q=$('oq').value.toLowerCase(),list=eligible().filter(i=>`${i.name} ${i.sku}`.toLowerCase().includes(q));
+  $('choose').replaceChildren(...list.map(i=>{const cb=h('input',{type:'checkbox',checked:chosen.has(i.epc)});
+    cb.onchange=()=>{cb.checked?chosen.add(i.epc):chosen.delete(i.epc);chooseState()};
+    return h('label',{className:'row'},cb,h('span',{className:'grow'},i.name,h('small',{textContent:i.sku})),where(i))}));
+  if(!list.length)$('choose').append(h('p',{className:'empty',textContent:$('kind').value==='inbound'?'No goods are expected. Import a shipment CSV first.':'No items in stock match.'}));
+  chooseState();
+}
+function chooseState(){$('chooseText').textContent=chosen.size?plural(chosen.size,'item'):'Tick at least one item';$('create').disabled=!chosen.size}
+function startOrder(epcs){
+  $('kind').value='outbound';chosen=new Set(epcs);$('oq').value='';suggestRef();drawChoose();$('orderDlg').showModal();
+}
+function suggestRef(){$('ref').value=($('kind').value==='outbound'?'SO-':'PO-')+(1001+orders.length)}
+$('kind').onchange=()=>{chosen.clear();suggestRef();drawChoose()};
+$('oq').oninput=drawChoose;
+$('ref').onkeydown=$('oq').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+$('newOrder').onclick=()=>startOrder([]);
+$('toOrder').onclick=()=>startOrder(picked);
+$('create').onclick=run(async()=>{
+  const ref=$('ref').value.trim();if(!ref){toast('Type an order number.',true);$('ref').focus();return}
+  const r=await api('/api/orders','POST',{ref,kind:$('kind').value,epcs:[...chosen]});
+  $('orderDlg').close();picked.clear();openOrder=r.id;show('orders');toast(`Order ${ref} created`);await refresh();drawItems();await drawDetail();
+});
+$('import').onclick=()=>$('file').click();
+$('file').onchange=run(async()=>{const f=$('file').files[0];if(!f)return;try{
+  const r=await api('/api/items/import','POST',{csv:await f.text()});toast(`${plural(r.imported,'item')} imported. Create a receiving order for them.`);await refresh()}finally{$('file').value=''}});
+
+/* shelf count */
+function drawRacks(){
+  if(!layout)return;const used=new Set(items.map(i=>i.location));
+  $('racks').replaceChildren(...layout.racks.map(rack=>{
+    const faces=h('div',{className:'faces',style:`grid-template-rows:repeat(${rack.h},auto)`});
+    for(const side of ['L','R'])for(let n=1;n<=rack.h;n++){const code=`${rack.id}-${side}-${String(n).padStart(2,'0')}`;
+      faces.append(h('button',{className:(used.has(code)?'full':'')+(code===countBay?' sel':''),textContent:`${side} ${String(n).padStart(2,'0')}`,title:code,
+        onclick:run(async()=>{countBay=code;drawRacks();await checkBay()})}))}
+    return h('div',{className:'rack'},h('h3',{textContent:'Rack '+rack.id}),faces)}));
+}
+async function checkBay(){
+  const box=$('countResult');
+  if(!countBay){box.replaceChildren(h('p',{className:'empty',textContent:'Blue bays hold stock. Sweep a bay with the handheld, then choose it here.'}));return}
+  const r=await api('/api/count','POST',{location:countBay}),gone=new Set(r.missing.map(i=>i.epc)),all=items.filter(i=>i.location===countBay);
+  box.replaceChildren(h('div',{className:'head'},h('h2',{textContent:'Bay '+countBay}),h('button',{textContent:'Check again',onclick:run(checkBay)})),
+    h('div',{className:'pad'},h('div',{className:'total',textContent:r.expected?`${r.found} of ${r.expected} read`:'Nothing recorded here'}),h('small',{textContent:'Counts reads from the last 60 seconds.'})),
+    h('div',{className:'scroll'},...all.map(i=>h('div',{className:'row'},h('span',{className:'grow',textContent:i.name}),h('span',{className:'tag '+(gone.has(i.epc)?'expected':'done'),textContent:gone.has(i.epc)?'Not read':'Read'})))));
+}
+
+/* live data */
+function drawReads(reads){
+  const t=$('reads');t.replaceChildren(h('tr',{},...['Time','Item','Bay','Signal','Handheld'].map(x=>h('th',{textContent:x}))),
+    ...reads.map(r=>h('tr',{},...[new Date(r.ts*1000).toLocaleTimeString(),r.name||'Unknown tag '+r.epc,r.location||'',r.rssi+' dBm',r.device].map(x=>h('td',{textContent:x})))));
+}
+let busy=false,offline=false;
+async function refresh(){
+  if(busy)return;busy=true;
+  try{
+    const [it,reads,ords,devs]=await Promise.all([api('/api/items'),api('/api/reads?limit=100'),api('/api/orders'),api('/api/devices')]);
+    items=it;orders=ords;offline=false;
+    for(const d of devs)if(![...$('dev').options].some(o=>o.value===d))$('dev').add(new Option(d,d));
+    if(changed('items',it.map(i=>[i.epc,i.name,i.location,i.status]))){drawItems();drawMap();drawRacks()}
+    if(changed('orders',ords))drawOrders();
+    drawReads(reads);
+    const last=reads.find(r=>r.device===$('dev').value),live=last&&Date.now()/1000-last.ts<10;
+    $('dot').className='dot'+(live?' on':'');$('devState').textContent=live?'Reading':'Idle';
+  }catch(e){if(e.message!=='Not connected'&&!offline){offline=true;toast(e.message,true)}$('dot').className='dot';$('devState').textContent='Offline'}
+  busy=false;
+}
+show('pick');selection();
+run(async()=>{layout=await api('/api/layout');drawMap();drawRacks();await refresh();await drawDetail();await checkBay()})();
+setInterval(refresh,2000);
+setInterval(()=>{if(layout&&!$('keyDlg').open)pollRadar().catch(()=>{strength=null})},700);
+</script></body></html>
