@@ -36,6 +36,18 @@ CREATE TABLE IF NOT EXISTS orders(
 CREATE TABLE IF NOT EXISTS order_lines(
   order_id INTEGER, epc TEXT, seen REAL, PRIMARY KEY(order_id, epc));
 CREATE INDEX IF NOT EXISTS reads_ts ON reads(ts);
+CREATE TABLE IF NOT EXISTS inventory_events(
+  id INTEGER PRIMARY KEY,
+  ts REAL NOT NULL,
+  epc TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  from_location TEXT,
+  to_location TEXT,
+  from_status TEXT,
+  to_status TEXT,
+  device TEXT,
+  reason TEXT
+);
 """
 
 
@@ -48,6 +60,19 @@ def db():
             yield con
     finally:
         con.close()
+    
+def record_event(con, epc, event_type, from_location=None, to_location=None,
+                 from_status=None, to_status=None, device=None, reason=None):
+    con.execute(
+        "INSERT INTO inventory_events("
+        "ts, epc, event_type, from_location, to_location, "
+        "from_status, to_status, device, reason"
+        ") VALUES(?,?,?,?,?,?,?,?,?)",
+        (
+            time.time(), epc, event_type, from_location, to_location,
+            from_status, to_status, device, reason,
+        ),
+    )
 
 
 with db() as con:
@@ -167,12 +192,27 @@ def ingest(batch: Batch):
                 continue
             # hunting an item must not move it to a shelf the handheld has walked past
             bay = None if dev and r.epc == dev["target"] and not marks else here
+            before = con.execute(
+                "SELECT location, status FROM items WHERE epc=?", (r.epc,)
+            ).fetchone()
             cur = con.execute(
                 "UPDATE items SET last_seen=?, last_rssi=?, "
                 "location=CASE WHEN status='shipped' THEN NULL ELSE COALESCE(?,location) END, "
                 "status=CASE WHEN status='expected' AND ? IS NOT NULL THEN 'in_stock' ELSE status END "
                 "WHERE epc=?", (now, r.rssi, bay, bay, r.epc))
             unknown += cur.rowcount == 0
+            if (before and before["status"] != "shipped" and bay
+                    and (before["location"] != bay or before["status"] == "expected")):
+                record_event(
+                    con, r.epc,
+                    "receive" if before["status"] == "expected" else "rfid_move",
+                    from_location=before["location"],
+                    to_location=bay,
+                    from_status=before["status"],
+                    to_status="in_stock" if before["status"] == "expected" else before["status"],
+                    device=batch.device,
+                    reason="RFID shelf scan",
+                )
             con.execute("INSERT INTO reads(ts,device,epc,rssi,location) VALUES(?,?,?,?,?)",
                         (now, batch.device, r.epc, r.rssi, bay))
     return {"accepted": len(batch.reads), "unknown": unknown, "location": here}
@@ -219,6 +259,15 @@ def count(req: CountRequest):
 def list_devices():
     with db() as con:
         return [r["device"] for r in con.execute("SELECT DISTINCT device FROM reads ORDER BY device")]
+
+@app.get("/api/items/{epc}/history", dependencies=[Depends(auth)])
+def item_history(epc: str):
+    with db() as con:
+        rows = con.execute(
+            "SELECT * FROM inventory_events WHERE epc=? ORDER BY id DESC",
+            (epc,),
+        )
+        return [dict(row) for row in rows]
 
 
 @app.get("/api/devices/{device}/radar", dependencies=[Depends(auth)])
@@ -374,5 +423,23 @@ def close_order(order_id: int):
         else:
             sql = "UPDATE items SET status='in_stock' WHERE epc=?"
         con.executemany(sql, [(l["epc"],) for l in lines])
+        for line in lines:
+            if order["kind"] == "outbound":
+                record_event(
+                    con, line["epc"], "ship",
+                    from_location=line["location"],
+                    from_status=line["status"],
+                    to_status="shipped",
+                    reason=f"Outbound order {order['ref']}",
+                )
+            elif line["status"] == "expected":
+                record_event(
+                    con, line["epc"], "receive",
+                    to_location=line["location"],
+                    from_status="expected",
+                    to_status="in_stock",
+                    reason=f"Inbound order {order['ref']}",
+                )
+
         con.execute("UPDATE orders SET status='done' WHERE id=?", (order_id,))
     return {"ok": True}
