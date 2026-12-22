@@ -124,3 +124,86 @@ def test_hunting_does_not_move_the_item():
     client.put("/api/devices/h2/target", headers=H, json={"epc": epc})
     send(epc)
     assert where() == "A-L-02"
+
+def test_item_history_records_rfid_move():
+    epc = "F10000000000000000000001"
+    shelf = "AB10000000000000000000001"
+
+    client.post("/api/items", headers=H, json={
+        "epc": epc,
+        "sku": "HISTORY-1",
+        "name": "History test box",
+        "location": "A-L-01",
+    })
+    client.post("/api/location-tags", headers=H, json={
+        "epc": shelf,
+        "location": "C-R-05",
+    })
+    client.post("/api/reads", headers=H, json={
+        "device": "history-reader",
+        "reads": [
+            {"epc": shelf, "rssi": -40},
+            {"epc": epc, "rssi": -50},
+        ],
+    })
+
+    history = client.get(
+        f"/api/items/{epc}/history", headers=H
+    ).json()
+
+    assert len(history) == 1
+    assert history[0]["event_type"] == "rfid_move"
+    assert history[0]["from_location"] == "A-L-01"
+    assert history[0]["to_location"] == "C-R-05"
+    assert history[0]["device"] == "history-reader"
+
+def test_order_close_records_receive_and_ship_history():
+    epc = "F20000000000000000000001"
+
+    client.post("/api/items/import", headers=H, json={
+        "csv": f"epc,sku,name\n{epc},ORDER-HISTORY,Order history box\n"
+    })
+
+    inbound = client.post("/api/orders", headers=H, json={
+        "ref": "PO-HISTORY",
+        "kind": "inbound",
+        "epcs": [epc],
+    }).json()["id"]
+
+    client.post("/api/reads", headers=H, json={
+        "device": "dock-history",
+        "reads": [{"epc": epc, "rssi": -50}],
+    })
+    client.post(
+        f"/api/orders/{inbound}/verify",
+        headers=H,
+        json={"device": "dock-history"},
+    )
+    assert client.post(
+        f"/api/orders/{inbound}/close", headers=H
+    ).status_code == 200
+
+    outbound = client.post("/api/orders", headers=H, json={
+        "ref": "SO-HISTORY",
+        "kind": "outbound",
+        "epcs": [epc],
+    }).json()["id"]
+
+    client.post("/api/reads", headers=H, json={
+        "device": "dock-history",
+        "reads": [{"epc": epc, "rssi": -50}],
+    })
+    client.post(
+        f"/api/orders/{outbound}/verify",
+        headers=H,
+        json={"device": "dock-history"},
+    )
+    assert client.post(
+        f"/api/orders/{outbound}/close", headers=H
+    ).status_code == 200
+
+    history = client.get(
+        f"/api/items/{epc}/history", headers=H
+    ).json()
+
+    assert [event["event_type"] for event in history] == ["ship", "receive"]
